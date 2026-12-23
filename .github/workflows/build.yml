@@ -1,0 +1,53 @@
+name: Build Kerosene.asi
+# Builds Kerosene.asi with build.bat on one of GitHub's Windows machines, on every change to main. To get the file: sign
+# in to GitHub, then Actions > the newest green run of this workflow > Artifacts > Kerosene-asi (a zip, kept for 90 days;
+# "Run workflow" builds it again). Put the Kerosene.asi from it into your mods folder, over the one that's there. The
+# rest (ViceHook.dll, the Kerosene folder) comes with the official release of the same version.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build with build.bat
+        shell: cmd
+        run: cmd /d /c "build.bat < nul"
+
+      # What keeps Stop Mission Timer from crashing on a bad address is Windows code: here it runs on Windows.
+      - name: Test Stop Mission Timer
+        shell: cmd
+        run: |
+          set "PATH=%PATH%;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
+          for /f "usebackq delims=" %%I in (`vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\VC\Auxiliary\Build\vcvars64.bat" >nul
+          cl /nologo /std:c++17 /O2 /EHsc /utf-8 /W3 /DNOMINMAX /Isrc /Fobuild\ /Febuild\mission_timer_test.exe tests\mission_timer_test.cpp || exit /b 1
+          build\mission_timer_test.exe || exit /b 1
+
+      - name: Lay out the zip
+        shell: cmd
+        run: |
+          mkdir out\licenses || exit /b 1
+          copy build\Kerosene.asi out\ || exit /b 1
+          copy LICENSE out\licenses\Kerosene-LICENSE.txt || exit /b 1
+          copy release\THIRD-PARTY.txt out\licenses\ || exit /b 1
+          copy sdk\vicehook\LICENSE out\licenses\ViceHook-LICENSE.txt || exit /b 1
+          copy sdk\vicehook\NOTICE.md out\licenses\ViceHook-NOTICE.md || exit /b 1
+
+      - name: Upload it
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kerosene-asi
+          path: out
+          if-no-files-found: error
