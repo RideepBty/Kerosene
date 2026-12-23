@@ -73,6 +73,10 @@ for the game's give), `inventory.cpp` (0.13.0: a story character's inventory wal
 page and the Item Spawner),
 `weatherfix.cpp` (0.13.0: Fix Game Weather, the game's own stuck weather on 1.0.2.1: every address it uses checked
 against the instruction that uses it; `research/weather/FIX-NOTES.md`; simulator `KEROSENE_SIM_WFIX=1` on a stand-in image),
+`missiontimer.cpp` (Mission > Stop Mission Timer, on the engine) with `mission_timer.h` (a mission's clock found in the
+memory of the game's scripts and held; which mission keeps it where is a line each in the build's table, `src/builds/`;
+`tests/mission_timer_test.cpp` plays every one of them on made-up script memory, `tests/script_engine.h`; simulator
+`KEROSENE_SIM_MTIMER=1`, tests/sim/missiontimer_test.cpp),
 `workshop.cpp` (0.13.5: the Workshop, themes and addons from kerosene.gg: the signed catalog, installs, updates, removal,
 previews and its pages, on `net.cpp` (one HTTPS GET through WinHTTP, shared with `updates.cpp`), `wcrypto.cpp` (SHA-256 and
 Ed25519 verification) and `json.cpp`; `src/workshop.h`; the list itself is made by the website from its listings

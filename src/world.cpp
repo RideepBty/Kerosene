@@ -343,6 +343,7 @@ void reset() {
     if (g_slowed || std::fabs(g_speed - 1.f) > 0.001f) { g_speed = 1.f; MISC::SET_TIME_SCALE(1.0f); g_slowed = false; }
     weather::reset();
     restricted::off();
+    missiontimer::off();
 }
 
 // 0.11.0: World holds Time & Weather (on the main menu before), and its own rows are grouped: Clear Area with its
@@ -477,7 +478,9 @@ int buildMission() {
                     player::state().god = false;
                     player::applyOffs(before);
                     ENTITY::SET_ENTITY_HEALTH(game::me(), 0, Entity{}, FALSE, FALSE);
-                }).exp()
+                }).exp();
+    missiontimer::addItems(id);
+    ui::get(id)
         .action("Abort Mission Directly",
                 "Not possible yet: no native to end a mission has been found. Force Mission Fail works instead.", {}).na()
         .action("Skip to Next Checkpoint", "Not possible yet: no checkpoint native in this build.", {}).na();
@@ -526,6 +529,7 @@ void tick(double now) {
 
     weather::tick(now);
     weatherfix::tick(now);
+    missiontimer::tick(now);
 
     // Freeze traffic & peds: once a second, freeze whatever is new around you.
     if (g_freeze && now >= g_nextFreeze) {

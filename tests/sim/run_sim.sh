@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 VICEHOOK=${VICEHOOK:-../../../vicehook}
 python3 gen_native_db.py "$VICEHOOK/data/natives-1794606036.json"
-g++ -std=c++17 -O1 -w -Ishim -I"$VICEHOOK/sdk/inc" -I../../src -I../../include sim.cpp training_test.cpp hashspawn_test.cpp addons_test.cpp bodyshape_test.cpp dump_test.cpp workshop_test.cpp hud_test.cpp input_test.cpp events_test.cpp apitest_test.cpp services_test.cpp theme_test.cpp ../../src/*.cpp -o sim -ldl
+g++ -std=c++17 -O1 -w -Ishim -I"$VICEHOOK/sdk/inc" -I../../src -I../../include sim.cpp training_test.cpp hashspawn_test.cpp addons_test.cpp bodyshape_test.cpp dump_test.cpp workshop_test.cpp hud_test.cpp input_test.cpp events_test.cpp apitest_test.cpp services_test.cpp theme_test.cpp missiontimer_test.cpp ../../src/*.cpp -o sim -ldl
 # Super Punch's hit rules (0.14.0, codeApe-7's #227): 1,440 approach angles on four vehicle lengths, damage sources,
 # stale flags, body contact, grapples, slaps and riding.
 g++ -std=c++17 -O1 -I"$VICEHOOK/sdk/inc" -I../../src punch_rules_test.cpp -o punch_rules_test && ./punch_rules_test
@@ -51,6 +51,12 @@ g++ -std=c++17 -O2 -Wall -Wextra -Werror ../dpad_axis_test.cpp -o "$axis_test" &
 hit_test=$(mktemp)
 trap 'rm -f -- "$hit_test"' 0
 g++ -std=c++17 -O2 -Wall -Wextra -Werror ../hit_watch_test.cpp -o "$hit_test" && "$hit_test"
+)
+# Stop Mission Timer: every timed mission's clock found and held in made-up script memory, and nothing else written.
+(
+clock_test=$(mktemp)
+trap 'rm -f -- "$clock_test"' 0
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I../../src ../mission_timer_test.cpp -o "$clock_test" && "$clock_test"
 )
 # Body Armor by part of the body (0.14.5): torso, arm and leg pieces are worn together.
 (
@@ -112,6 +118,10 @@ rm -rf run_indoor
 # Heat (0.10.3): fake police records in memory.
 rm -rf run_heat && mkdir -p run_heat/mods/Kerosene && cp -r ../../data/* run_heat/mods/Kerosene/
 KEROSENE_SIM_ROOT="$PWD/run_heat/" KEROSENE_SIM_HEAT=1 ./sim
+# Stop Mission Timer: a timed mission in made-up script memory, through the menu.
+rm -rf run_mtimer && mkdir -p run_mtimer/mods/Kerosene && cp -r ../../data/* run_mtimer/mods/Kerosene/
+KEROSENE_SIM_ROOT="$PWD/run_mtimer/" KEROSENE_SIM_MTIMER=1 ./sim
+rm -rf run_mtimer
 # Fast Health Regeneration and Armour Vest (0.10.3).
 rm -rf run_health && mkdir -p run_health/mods/Kerosene && cp -r ../../data/* run_health/mods/Kerosene/
 KEROSENE_SIM_ROOT="$PWD/run_health/" KEROSENE_SIM_HEALTH=1 ./sim
@@ -139,7 +149,7 @@ KEROSENE_SIM_ROOT="$PWD/run_quick/" KEROSENE_SIM_QUICK=2 ./sim
 # Ground. Then the same with Snow on the Ground built in, as a lab build has it (-DKEROSENE_SNOW_GROUND: the snow cover settings).
 rm -rf run_wfix && mkdir -p run_wfix/mods/Kerosene && cp -r ../../data/* run_wfix/mods/Kerosene/
 KEROSENE_SIM_ROOT="$PWD/run_wfix/" KEROSENE_SIM_WFIX=1 ./sim
-g++ -std=c++17 -O1 -w -DKEROSENE_SNOW_GROUND -Ishim -I"$VICEHOOK/sdk/inc" -I../../src -I../../include sim.cpp training_test.cpp hashspawn_test.cpp addons_test.cpp bodyshape_test.cpp dump_test.cpp workshop_test.cpp hud_test.cpp input_test.cpp events_test.cpp apitest_test.cpp services_test.cpp theme_test.cpp ../../src/*.cpp -o sim_ground
+g++ -std=c++17 -O1 -w -DKEROSENE_SNOW_GROUND -Ishim -I"$VICEHOOK/sdk/inc" -I../../src -I../../include sim.cpp training_test.cpp hashspawn_test.cpp addons_test.cpp bodyshape_test.cpp dump_test.cpp workshop_test.cpp hud_test.cpp input_test.cpp events_test.cpp apitest_test.cpp services_test.cpp theme_test.cpp missiontimer_test.cpp ../../src/*.cpp -o sim_ground
 rm -rf run_wfix && mkdir -p run_wfix/mods/Kerosene && cp -r ../../data/* run_wfix/mods/Kerosene/
 KEROSENE_SIM_ROOT="$PWD/run_wfix/" KEROSENE_SIM_WFIX=1 ./sim_ground
 rm -rf run_wfix sim_ground

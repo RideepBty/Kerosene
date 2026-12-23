@@ -4,6 +4,7 @@
 // Numbers that belong to one game build come from src/builds/, never from here.
 #include "kerosene.h"
 #include "builds/builds.h"
+#include "mission_timer.h"
 
 #include <algorithm>
 #include <cstring>
@@ -539,6 +540,129 @@ void remove(int& blip) {
     blip = 0;
 }
 }  // namespace blips
+
+// ---- mission timers ----------------------------------------------------------------------------
+// How a mission's clock is found and held: mission_timer.h. Here: which mission runs, and where the script engine is.
+namespace missiontimer {
+namespace {
+// Newer than the oldest ViceHook that Kerosene runs on, so looked up, not linked.
+struct Calls {
+    void* (*find)(const char* pattern, int* count) = nullptr;            // patternFind (0.12.0)
+    int (*list)(uint32_t* threads, uint32_t* names, int cap) = nullptr;  // scriptList (0.19.0)
+    void* (*statics)(uint32_t thread, uint32_t script) = nullptr;        // scriptStatics (0.19.0)
+} g_vh;
+constexpr int kMaxScripts = 256;         // the game runs far fewer at once
+constexpr int kMaxTries = 20;            // half seconds: a script that starts up has its static fields long before
+constexpr int kPassesToTell = 5;         // over the heaps without a running clock: the log says so
+
+const uint8_t* g_heapAt[2] = {};         // where the game has the addresses of the two heaps
+mtimer::Keeper g_keeper;
+const builds::TimedMission* g_mission = nullptr;  // the one that runs
+uint32_t g_thread = 0;                   // its script's thread: another one is the mission started again
+int32_t g_since = INT32_MIN;             // a game time it didn't run at yet; INT32_MIN: it did when the option went on
+double g_nextList = 0;
+int32_t g_listed = INT32_MIN;            // the game time of the last look at what runs, since the option went on
+int g_tries = 0;
+enum class Told : uint8_t { Nothing, NoClock, Held } g_told = Told::Nothing;  // what the log has about this mission
+
+template <class Fn>
+void look(HMODULE vh, const char* name, Fn* out) {
+    *out = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(vh, name)));
+}
+
+// Empty: ready, else why not.
+std::string setUp() {
+    const builds::BuildData& t = table();
+    if (!build::known() || t.timed.empty()) return "needs game build 1.0.2.1";
+    if (const HMODULE vh = GetModuleHandleW(L"ViceHook.dll")) {
+        look(vh, "patternFind", &g_vh.find);
+        look(vh, "scriptList", &g_vh.list);
+        look(vh, "scriptStatics", &g_vh.statics);
+    }
+    if (!g_vh.find || !g_vh.list || !g_vh.statics) return "needs ViceHook 0.19.0 or later";
+    int count = 0;
+    const uint8_t* code = static_cast<const uint8_t*>(g_vh.find(t.scripts.heaps, &count));
+    if (!code || count != 1) return "the script code isn't where 1.0.2.1 has it";
+    const int at[2] = {t.scripts.youngAt, t.scripts.oldAt};
+    for (int i = 0; i < 2; ++i) {
+        int32_t distance = 0;
+        memcpy(&distance, code + at[i], sizeof distance);
+        g_heapAt[i] = code + at[i] + sizeof distance + distance;
+    }
+    return "";
+}
+
+// Which timed mission runs now, and once its script has started up, the search for its clock.
+void follow(int32_t gameTime) {
+    uint32_t threads[kMaxScripts] = {}, names[kMaxScripts] = {};
+    const int n = std::min(g_vh.list(threads, names, kMaxScripts), kMaxScripts);
+    if (n < 0) return;  // can't tell now
+    const int32_t before = g_listed;
+    g_listed = gameTime;
+    const builds::TimedMission* mission = nullptr;
+    uint32_t name = 0, thread = 0;
+    for (const builds::TimedMission& m : table().timed) {
+        const uint32_t hash = util::joaat(m.script);
+        for (int i = 0; i < n && !mission; ++i)
+            if (names[i] == hash) { mission = &m; name = hash; thread = threads[i]; }
+    }
+    if (mission != g_mission || thread != g_thread) {
+        if (g_mission) util::log("mission timer: %s is over", g_mission->script);
+        g_keeper.stop();
+        g_mission = mission;
+        g_thread = thread;
+        g_since = before;
+        g_tries = 0;
+        g_told = Told::Nothing;
+    }
+    if (!mission || g_keeper.started() || g_tries >= kMaxTries) return;
+    const void* statics = g_vh.statics(thread, 0);
+    if (statics && g_keeper.start(table(), *mission, name, reinterpret_cast<uint64_t>(statics), g_since))
+        util::log("mission timer: %s runs: looking for its clock", mission->script);
+    else if (++g_tries == kMaxTries)
+        util::log("mission timer: %s runs, but %s: its clock is left alone", mission->script,
+                  statics ? "its script isn't laid out as in 1.0.2.1" : "ViceHook doesn't find its static fields");
+}
+}  // namespace
+
+bool available(std::string* why) {
+    static bool ready = false;  // asked again after a no: when the option is switched on, not every frame
+    const std::string no = ready ? std::string() : setUp();
+    ready = no.empty();
+    if (why) *why = no;
+    return ready;
+}
+State hold() {
+    State s;
+    if (!available()) return s;
+    const int32_t gameTime = MISC::GET_GAME_TIMER();
+    if (const double now = util::now(); now >= g_nextList) {
+        g_nextList = now + 0.5;
+        follow(gameTime);
+    }
+    if (!g_mission) return s;
+    uint64_t heaps[2] = {};
+    for (int i = 0; i < 2; ++i) memcpy(&heaps[i], g_heapAt[i], sizeof heaps[i]);
+    g_keeper.tick(gameTime, heaps);
+    s.mission = g_mission->script;
+    s.held = g_keeper.held(&s.leftMs);
+    const Told tell = s.held ? Told::Held : g_keeper.passes() >= kPassesToTell ? Told::NoClock : Told::Nothing;
+    if (tell > g_told) {
+        g_told = tell;
+        util::log("mission timer: %s: %s (%d objects, %d passes over %d KB)", s.mission,
+                  s.held ? util::fmt("held with %.1f s left", s.leftMs / 1000.0).c_str() : "no clock runs yet",
+                  int(g_keeper.objects()), g_keeper.passes(), int(g_keeper.searched() / 1024));
+    }
+    return s;
+}
+void letGo() {
+    g_keeper.stop();
+    g_mission = nullptr;
+    g_thread = 0;
+    g_nextList = 0;
+    g_listed = INT32_MIN;
+}
+}  // namespace missiontimer
 
 // ---- assets ----------------------------------------------------------------------------------
 namespace assets {

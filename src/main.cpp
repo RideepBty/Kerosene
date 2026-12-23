@@ -158,7 +158,7 @@ void buildMenus() {
                   "edit and attach them. By Kyuhl (PR #106).")
             .link("Sandbox", sandboxM, "24 toys for the world: Tornado, Black Hole, Vehicle Gun, Super Punch, "
                   "Telekinesis, Meteor Shower and more. By Gamen0ut (PR #174).")
-            .link("Mission", mission, "Force a mission fail.")
+            .link("Mission", mission, "Stop a mission's timer, or force a mission fail.")
             .link("Workshop", workshopM, "Themes and addons from kerosene.gg: browse them, try a theme on, and install, "
                   "update or remove them right here.")
             .val([] { const int n = workshop::updateCount(); return n ? util::fmt(i18n::tr(n == 1 ? "%d update" : "%d updates").c_str(), n) : std::string(); })

@@ -5292,6 +5292,16 @@ static int servicesRun() {
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
+// Mission > Stop Mission Timer (KEROSENE_SIM_MTIMER=1): missiontimer_test.cpp
+bool missionTimerTest(WsHarness& h);
+static int missionTimerRun() {
+    g_healthModel = true;
+    WsHarness h;
+    fillHarness(h);
+    missionTimerTest(h);
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}
 // 0.13.5: game events and named events (KEROSENE_SIM_EVENTS=1): events_test.cpp
 bool eventsTest(WsHarness& h);
 static int eventsRun() {
@@ -5444,6 +5454,7 @@ int main() {
     if (getenv("KEROSENE_SIM_HUD")) return hudRun();
     if (getenv("KEROSENE_SIM_THEME")) return themeRun();
     if (getenv("KEROSENE_SIM_INPUT")) return inputRun();
+    if (getenv("KEROSENE_SIM_MTIMER")) return missionTimerRun();
     if (getenv("KEROSENE_SIM_EVENTS")) return eventsRun();
     if (getenv("KEROSENE_SIM_APITEST")) return apitestRun();
     if (getenv("KEROSENE_SIM_SERVICES")) return servicesRun();

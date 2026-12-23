@@ -662,6 +662,12 @@ void testSet(int mode, int part, int filter, int fov, int maxDist, int damage, b
 uint64_t testLocked();   // the locked ped's reference (first half), 0 for none
 int testInFlight();
 }  // namespace aimassist
+// Mission > Stop Mission Timer (missiontimer.cpp): the time limit of the mission you're in stands still.
+namespace missiontimer {
+void addItems(int missionMenu);
+void tick(double now);
+void off();        // Turn Everything Off, Unload, Reset Kerosene: the clock runs on
+}  // namespace missiontimer
 // Whether these hook-side features have the camera or the player now (their whole API is in kerosene.h).
 namespace freecam { bool active(); }
 namespace noclip { bool active(); }

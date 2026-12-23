@@ -328,6 +328,11 @@ marked **N/A**, and say what to use instead.
   add by hand there aren't kept (its keys are).
 - Playing a single animation clip (1,424 scenario animations work).
 - Aborting a mission or skipping a checkpoint directly (Force Mission Fail runs the game's own fail screen).
+- Stop Mission Timer (EXP): 1.0.2.1 only, and only the missions it knows (docs/FEATURES.md, 25a), as each one keeps its
+  clock its own way. The smuggler's delivery goes by the time of day: use Freeze Clock there. The hundredths of the timer
+  on screen can flicker (the clock runs between two of Kerosene's ticks and is put back at the next). The game's script
+  engine can move the clock in memory; it then runs for a second or two until it's found again and put back, so switch
+  this on before the last few seconds. Not yet checked in game: ViceHook.log has "mission timer:" lines for what it finds.
 - Hiding the game's own HUD (Clean Recording Mode hides everything Kerosene draws).
 - Wardrobe: since 0.9.2 pieces come off and go on in place (build 1.0.2.1; other builds still respawn the character,
   which can move you to the story character's safe house). A hairstyle, hair colour, tattoo, makeup or nails can't be

@@ -233,6 +233,19 @@ Vec3 position(int blip);
 void remove(int& blip);                             // and sets it to 0 (tested)
 }  // namespace blips
 
+// ---- the time limits of missions --------------------------------------------------------------
+// A mission keeps its clock to itself, each its own way: the build tables say where, for the missions that have one.
+namespace missiontimer {
+bool available(std::string* why = nullptr);         // false: not on this game build or this hook
+struct State {
+    const char* mission = nullptr;                  // the timed mission that runs now, by its script's name; null: none
+    bool held = false;                              // its clock runs, and is held
+    int leftMs = 0;                                 // where it stands
+};
+State hold();                                       // every frame, for as long as the clocks are to stand still
+void letGo();                                       // they go on from where they stand
+}  // namespace missiontimer
+
 // ---- models (worker) -------------------------------------------------------------------------
 namespace assets {
 bool loadModel(uint64_t key, int timeoutMs);        // worker
